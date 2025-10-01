@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pashu.ai – पशु एवं कृषि मदद</title>
+  <style>
+    body{font-family: system-ui, Arial; margin:0; background:#f6f7f9}
+    header{background:white; padding:12px 16px; box-shadow:0 1px 6px rgba(0,0,0,.06); position:sticky; top:0}
+    .container{max-width:900px; margin:0 auto; padding:16px}
+    .grid{display:grid; grid-template-columns: 1fr 320px; gap:16px}
+    @media(max-width:900px){ .grid{grid-template-columns:1fr} }
+    .card{background:white; border-radius:16px; padding:16px; box-shadow:0 2px 12px rgba(0,0,0,.06)}
+    .chatbox{height:60vh; overflow:auto; padding:8px; border:1px solid #eee; border-radius:12px; background:#fafafa}
+    .msg{margin:10px 0; padding:10px 12px; border-radius:12px; max-width:82%}
+    .user{background:#e8f0fe; margin-left:auto}
+    .bot{background:#eaf7ea}
+    .row{display:flex; gap:8px; margin-top:10px}
+    input, button, select{padding:12px; border-radius:10px; border:1px solid #ddd; font-size:15px}
+    button{cursor:pointer}
+    .small{font-size:13px; color:#555}
+    .pill{display:inline-block; font-size:12px; padding:4px 8px; border-radius:999px; background:#f0f0f0; margin-right:6px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <strong>🐮 Pashu.ai</strong> <span class="small">— पशु और कृषि सहायता</span>
+    </div>
+  </header>
+
+  <div class="container grid">
+    <section class="card">
+      <div class="small">भाषा / Language:
+        <select id="lang">
+          <option value="hi" selected>Hindi</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
+      <div id="chat" class="chatbox"></div>
+
+      <div class="row">
+        <input id="message" placeholder="अपना सवाल लिखें... (उदा: गेहूं में खाद कितनी दें?)" style="flex:1"/>
+        <button id="send">पूछें</button>
+      </div>
+      <div class="small" style="margin-top:8px">टिप: नीचे दिये बटनों से सीधे जानकारी भी ले सकते हैं।</div>
+      <div style="margin-top:8px">
+        <span class="pill" onclick="quick('आज का मौसम बता दो जयपुर का')">🌦️ मौसम</span>
+        <span class="pill" onclick="quick('राजस्थान में सरसों के मंडी भाव')">🧾 मंडी भाव</span>
+        <span class="pill" onclick="quick('पीएम किसान की जानकारी')">🏛️ योजनाएं</span>
+      </div>
+      <div class="small" style="margin-top:12px; color:#666;">Powered by <strong>Pashu.ai</strong></div>
+    </section>
+
+    <aside class="card">
+      <h3>झटपट जानकारी</h3>
+      <div class="row"><input id="crop" placeholder="फसल (उदा: गेहूं)" style="flex:1"><input id="state" placeholder="राज्य (उदा: Rajasthan)" style="flex:1"></div>
+      <button style="margin-top:8px" onclick="getMandi()">मंडी भाव देखें</button>
+      <pre id="mandi" class="small" style="white-space:pre-wrap"></pre>
+
+      <div class="row"><input id="lat" placeholder="Lat (उदा: 26.91)" style="flex:1"><input id="lon" placeholder="Lon (उदा: 75.78)" style="flex:1"></div>
+      <button style="margin-top:8px" onclick="getWeather()">मौसम देखें</button>
+      <pre id="weather" class="small" style="white-space:pre-wrap"></pre>
+
+      <input id="scheme" placeholder="योजना खोजें (उदा: किसान)">
+      <button style="margin-top:8px" onclick="getSchemes()">योजना खोजें</button>
+      <pre id="schemes" class="small" style="white-space:pre-wrap"></pre>
+    </aside>
+  </div>
+
+<script>
+  // === CONFIG: change this to your API base ===
+  const API_BASE = window.location.origin.includes("pashu.ai") ? "https://api.pashu.ai" : "http://localhost:8000";
+
+  const chatEl = document.getElementById('chat');
+  const msgEl = document.getElementById('message');
+  const sendBtn = document.getElementById('send');
+  const langEl = document.getElementById('lang');
+
+  function addMsg(text, who){
+    const div = document.createElement('div');
+    div.className = `msg ${who}`;
+    div.textContent = text;
+    chatEl.appendChild(div);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+  function quick(text){ msgEl.value = text; send(); }
+
+  async function send(){
+    const text = msgEl.value.trim();
+    if(!text) return;
+    addMsg(text, 'user');
+    msgEl.value = '';
+    addMsg('सोच रहा हूँ...', 'bot');
+    try{
+      const res = await fetch(`${API_BASE}/api/chat`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ user_id: 'web', message: text, language: langEl.value })
+      });
+      const data = await res.json();
+      chatEl.lastChild.textContent = data.reply || 'कोई समस्या हुई।';
+    }catch(e){ chatEl.lastChild.textContent = 'सर्वर से कनेक्शन नहीं हो पाया.'; }
+  }
+  sendBtn.onclick = send;
+  msgEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter') send(); });
+
+  async function getMandi(){
+    const crop = document.getElementById('crop').value || 'wheat';
+    const state = document.getElementById('state').value || 'Rajasthan';
+    try{
+      const r = await fetch(`${API_BASE}/api/mandi?crop=${encodeURIComponent(crop)}&state=${encodeURIComponent(state)}`);
+      const d = await r.json();
+      document.getElementById('mandi').textContent = JSON.stringify(d, null, 2);
+    }catch(e){ document.getElementById('mandi').textContent = 'Error loading mandi data'; }
+  }
+
+  async function getWeather(){
+    const lat = document.getElementById('lat').value || '26.9124';
+    const lon = document.getElementById('lon').value || '75.7873';
+    try{
+      const r = await fetch(`${API_BASE}/api/weather?lat=${lat}&lon=${lon}`);
+      const d = await r.json();
+      document.getElementById('weather').textContent = JSON.stringify(d, null, 2);
+    }catch(e){ document.getElementById('weather').textContent = 'Error loading weather'; }
+  }
+
+  async function getSchemes(){
+    const q = document.getElementById('scheme').value || '';
+    try{
+      const r = await fetch(`${API_BASE}/api/schemes${q?`?query=${encodeURIComponent(q)}`:''}`);
+      const d = await r.json();
+      document.getElementById('schemes').textContent = JSON.stringify(d, null, 2);
+    }catch(e){ document.getElementById('schemes').textContent = 'Error loading schemes'; }
+  }
+</script>
+</body>
+</html>
